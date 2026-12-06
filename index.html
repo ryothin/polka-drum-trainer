@@ -776,11 +776,18 @@ function validateSongs(arr){
 
 /* ---------------- storage ---------------- */
 const LS_KEY = 'sdt.settings.v1', LS_SONGS = 'sdt.songs.v2';
+/* Built-in YouTube sources and sync. offset = video seconds at the score's first beat; bpm 0 = score tempo. */
+const DEFAULT_SYNC = {
+  ningyo:     { yt:'https://youtu.be/rudHfB6hatw', offset:0 },
+  benikurage: { yt:'https://youtu.be/hmvlfBwVJBo', offset:0 },
+  telecaster: { yt:'https://youtu.be/0JGrjJDqqak', offset:Math.round(4*60/142*1000)/1000 },
+};
 const Store = {
   get(){ try{ return JSON.parse(localStorage.getItem(LS_KEY))||{}; }catch(e){ return {}; } },
   set(patch){ const s=Object.assign(Store.get(),patch); try{ localStorage.setItem(LS_KEY,JSON.stringify(s)); }catch(e){} return s; },
-  song(id){ const s=Store.get(); return (s.songs&&s.songs[id])||{}; },
+  song(id){ const s=Store.get(); return Object.assign({}, DEFAULT_SYNC[id]||{}, (s.songs&&s.songs[id])||{}); },
   setSong(id,patch){ const s=Store.get(); s.songs=s.songs||{}; s.songs[id]=Object.assign(s.songs[id]||{},patch); Store.set({songs:s.songs}); },
+  clearSong(id,keys){ const s=Store.get(); if(!s.songs||!s.songs[id]) return; keys.forEach(k=>delete s.songs[id][k]); Store.set({songs:s.songs}); },
 };
 const IDB = {
   db:null,
@@ -967,7 +974,7 @@ const Media = {
     this.ytId=id; this.ytReady=false;
     const make=()=>{
       PiP.ensureYtHost();
-      if(this.yt){ try{ this.yt.cueVideoById(id); }catch(e){} VB.show(); return; }
+      if(this.yt){ try{ this.yt.cueVideoById(id); }catch(e){} this.ytReady=true; this.resync(); VB.show(); return; }
       this.yt = new YT.Player('ytHost',{ videoId:id, playerVars:{playsinline:1,rel:0,modestbranding:1,controls:1,origin:location.origin.startsWith('http')?location.origin:undefined},
         events:{ onReady:()=>{ this.ytReady=true; applyMixer(); this.setRate(this.rate); toast('YouTube 参照を読み込みました'); },
                  onStateChange:(e)=>{ this.resync(); if(Player.mode!=='yt') return;
@@ -1967,8 +1974,8 @@ const VB = {
     $('vbAnchor').onclick=()=>this.openAnchor();
     $('vbAOk').onclick=()=>this.commitAnchor(); $('vbACancel').onclick=()=>this.closeAnchor();
     $('vbAMinus').onclick=()=>this.setAnchorBar(this.anchorBar-1); $('vbAPlus').onclick=()=>this.setAnchorBar(this.anchorBar+1);
-    $('vbReset').onclick=()=>{ const now=performance.now(); if(!(this._rT&&now-this._rT<4000)){ this._rT=now; toast('もう一度押すと、この曲の同期設定（基準点・ズレ・テンポ補正）を消します'); return; }
-      this._rT=0; const id=Player.comp.song.id; Store.setSong(id,{offset:0,bpm:0,anchors:[]}); Player.bpmEff=0; $('offVal').textContent='0.00s'; this.syncInfo(); toast('同期設定をリセットしました'); };
+    $('vbReset').onclick=()=>{ const now=performance.now(); if(!(this._rT&&now-this._rT<4000)){ this._rT=now; toast('もう一度押すと、この曲の動画と同期設定を最初の状態に戻します'); return; }
+      this._rT=0; const id=Player.comp.song.id; Store.clearSong(id,['offset','bpm','anchors','yt']); UI.loadSongMedia(); toast('同期設定を最初の状態に戻しました'); };
     [['vbM5',-0.05],['vbM1',-0.01],['vbP1',0.01],['vbP5',0.05]].forEach(([id,d])=>$(id).onclick=()=>UI.nudgeOffset(d));
     $('vbGuide').onclick=()=>{ $('muteDrum').click(); this.syncGuide(); };
     this.syncGuide();
@@ -2009,8 +2016,8 @@ const VB = {
   syncInfo(){
     if(!Player.comp) return; const ss=Store.song(Player.comp.song.id), n=(ss.anchors||[]).length;
     $('vbOff').textContent=(ss.offset||0).toFixed(2)+'s';
-    $('vbInfo').textContent = n===0? '未同期' : n===1? '基準点 1' : `基準点 2 · ♩=${(ss.bpm||Player.comp.song.bpm).toFixed(2)}`;
-    $('vbInfo').style.color = n? 'var(--green)' : 'var(--red)';
+    $('vbInfo').textContent = n===0? (ss.yt? '標準の合わせ' : '未同期') : n===1? '基準点 1' : `基準点 2 · ♩=${(ss.bpm||Player.comp.song.bpm).toFixed(2)}`;
+    $('vbInfo').style.color = (n||ss.yt)? 'var(--green)' : 'var(--red)';
   },
 };
 
