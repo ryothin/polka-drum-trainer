@@ -781,7 +781,7 @@ const LS_KEY = 'sdt.settings.v1', LS_SONGS = 'sdt.songs.v5';
 /* Built-in YouTube sources and sync. offset = video seconds at the score's first beat; bpm 0 = score tempo. */
 const DEFAULT_SYNC = {
   ningyo:     { yt:'https://youtu.be/rudHfB6hatw', offset:0 },
-  benikurage: { yt:'https://youtu.be/hmvlfBwVJBo', offset:Math.round((27.565 - 30*60/65.5)*1000)/1000 },  // bar 9 at 27.565 s (measured on the audio) // bar 1 at 0:27.0 after 14 tacet bars + 1-beat pickup
+  benikurage: { yt:'https://youtu.be/hmvlfBwVJBo', offset:0.13 },  // confirmed against the YouTube video // bar 1 at 0:27.0 after 14 tacet bars + 1-beat pickup
   telecaster: { yt:'https://youtu.be/0JGrjJDqqak', offset:1.49 },
 };
 const Store = {
